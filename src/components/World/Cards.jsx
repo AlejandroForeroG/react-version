@@ -1,9 +1,11 @@
 import React, { useRef, useState, useMemo, useEffect } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useAchievements, ACHIEVEMENTS } from '../../context/AchievementsContext';
+import note1Url from '../../assets/note1.png';
+import note2Url from '../../assets/note2.png';
 
-// Helper to create texture
+// Helper to create texture from text (fallback/original behavior)
 function createCardTexture(text) {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
@@ -29,9 +31,15 @@ function createCardTexture(text) {
     return new THREE.CanvasTexture(canvas);
 }
 
-const Card = ({ text, position, rotation, id, focusedId, setFocusedId, onFocus }) => {
+const Card = ({ text, image, link, position, rotation, id, focusedId, setFocusedId, onFocus }) => {
     const meshRef = useRef();
-    const texture = useMemo(() => createCardTexture(text), [text]);
+    
+    // If image is provided, load it. Otherwise, create text texture.
+    const imageTexture = image ? useLoader(THREE.TextureLoader, image) : null;
+    const textTexture = useMemo(() => !image ? createCardTexture(text) : null, [text, image]);
+    
+    const texture = image ? imageTexture : textTexture;
+
     const isFocused = focusedId === id;
 
     // Store initial pos for animation
@@ -68,9 +76,8 @@ const Card = ({ text, position, rotation, id, focusedId, setFocusedId, onFocus }
 
     const handleClick = (e) => {
         e.stopPropagation(); // Stop propagation so background click doesn't trigger unfocus immediately
-        if (isFocused) {
-            // If already focused, do nothing or maybe unfocus?
-            // Requirement says click outside to unfocus.
+        if (isFocused && link) {
+            window.open(link, '_blank');
         } else {
             setFocusedId(id);
             if (onFocus) onFocus(id);
@@ -96,10 +103,26 @@ const Cards = () => {
     const [readCards, setReadCards] = useState(new Set());
 
     const messages = [
-        // Adjusted positions and added X tilt (-0.3) to face the higher camera
-        { id: 0, text: "Eres Increíble", pos: [-4, 1.5, 0], rot: [-0.3, 0, 0.1] },
-        { id: 1, text: "Felicidades", pos: [4, 1.5, 0], rot: [-0.3, 0, -0.1] },
-        { id: 2, text: "Feliz Día", pos: [0, 5, -2], rot: [-0.3, 0, 0] }
+        // Left: Note 1 - Link B
+        { 
+            id: 0, 
+            text: "Eres Increíble", 
+            image: note1Url, 
+            link: "https://drive.google.com/file/d/1LLZNiyf3AJo-c-MPVWCJ-MProDT1qsAL/view?usp=sharing",
+            pos: [-4, 1.5, 0], 
+            rot: [-0.3, 0, 0.1] 
+        },
+        // Right: Note 2 - Link A
+        { 
+            id: 1, 
+            text: "Felicidades", 
+            image: note2Url, 
+            link: "https://drive.google.com/file/d/1N5JZAiP0s52om16N6rlUdSyUPbu4anl_/view?usp=sharing",
+            pos: [4, 1.5, 0], 
+            rot: [-0.3, 0, -0.1] 
+        },
+        // Center: Keep text
+        { id: 2, text: "?", pos: [0, 5, -2], rot: [-0.3, 0, 0] }
     ];
 
     const handleCardFocus = (id) => {
@@ -130,6 +153,8 @@ const Cards = () => {
                     key={msg.id}
                     id={msg.id}
                     text={msg.text}
+                    image={msg.image}
+                    link={msg.link}
                     position={msg.pos}
                     rotation={msg.rot}
                     focusedId={focusedId}
